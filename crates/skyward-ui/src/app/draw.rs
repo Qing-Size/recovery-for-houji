@@ -237,7 +237,7 @@ impl App {
         let label = self.state.lang.among("滑动解锁", "滑動解鎖", "Slide to unlock");
         // Drawn in the rect `lock_track` gives, which is also where the finger
         // has to land: a control across the whole page is a bar, not a slide.
-        self.lock_rect = Some(widgets::confirm_in(out, &t, f, track, &label, false, drag));
+        self.lock_rect = Some(widgets::confirm_in(out, &t, f, track, label, false, drag));
     }
 
     /// The charging screen, `level` of the way over the page drawn on `out`.

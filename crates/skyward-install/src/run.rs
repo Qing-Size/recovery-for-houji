@@ -53,6 +53,23 @@ const SBIN_SHELL: &str = "/sbin/sh";
 const SHELL: &str = "/system/bin/sh";
 const SCRIPT_PATH: &str = "/sbin:/system/bin:/system/xbin";
 
+/// The shells a phone's recovery may keep, the one an install script's own
+/// `#!` line names first, then those other firmwares keep it as. One that
+/// is not there is passed over, so a script still runs where the stock
+/// recovery leaves no `/system/bin/sh`.
+const SHELLS: [&str; 7] = ["/system/bin/sh", "/system/bin/mksh", "/vendor/bin/sh", "/mnt/system/system/bin/sh", "/system/xbin/sh", "/vendor/bin/mksh", "/bin/sh"];
+
+/// The first shell that is there, if any is.
+fn shell() -> Option<&'static str> {
+    SHELLS.into_iter().find(|path| Path::new(*path).exists())
+}
+
+/// Whether `path` starts with `#!`, as an install script does.
+fn is_script(path: &Path) -> bool {
+    let mut head = [0u8; 2];
+    File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok() && head == *b"#!"
+}
+
 /// How long what an install script leaves running may keep its output open
 /// once the script has ended, before it is ended too; and after that, how
 /// long its output is waited on before it is let go.
@@ -1027,13 +1044,21 @@ fn extract_script() -> Result<()> {
 fn shell_at_sbin() -> Result<()> {
     let link = Path::new(SBIN_SHELL);
     match fs::symlink_metadata(link) {
-        Ok(_) => return Ok(()),
+        Ok(_) => {
+            // A link left pointing at a shell this build does not carry, as
+            // a stock recovery's may, is taken away to be made anew.
+            if link.exists() {
+                return Ok(());
+            }
+            fs::remove_file(link).with_context(|| format!("take away the broken {SBIN_SHELL}"))?;
+        }
         Err(e) if e.kind() == ErrorKind::NotFound => {}
         Err(e) => return Err(e).with_context(|| format!("look at {SBIN_SHELL}")),
     }
     let dir = link.parent().expect("the link is in a folder");
     fs::create_dir_all(dir).with_context(|| format!("make {}", dir.display()))?;
-    symlink(SHELL, link).with_context(|| format!("link {SBIN_SHELL} to {SHELL}"))
+    let shell = shell().unwrap_or(SHELL);
+    symlink(shell, link).with_context(|| format!("link {SBIN_SHELL} to {shell}"))
 }
 
 /// A line one of the install script's outputs gave.
@@ -1064,7 +1089,16 @@ fn run_binary(ctx: &Context) -> Result<(i32, bool)> {
     let (requests_read, requests_write) = pipe()?;
     let (output_read, output_write) = pipe()?;
     let fd = requests_write.as_raw_fd();
-    let mut command = std::process::Command::new(BINARY);
+    // A script's own `#!` line names a shell the stock recovery may not keep;
+    // run it with one that is there, handing the script to it to read.
+    let mut command = match shell() {
+        Some(sh) if is_script(Path::new(BINARY)) => {
+            let mut command = std::process::Command::new(sh);
+            command.arg(BINARY);
+            command
+        }
+        _ => std::process::Command::new(BINARY),
+    };
     command.args([API_VERSION, &fd.to_string(), fuse::PACKAGE]);
     // A script started again after a restart cut it off is told so, as
     // Android's own recovery tells it, to pick up where it was.

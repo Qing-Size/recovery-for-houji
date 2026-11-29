@@ -10,6 +10,48 @@ impl App {
         if !self.display_on {
             return Vec::new();
         }
+        // While the lock shows, only its knob answers: nothing a touch meant
+        // for the page behind it reaches it.
+        if self.lock.is_some() {
+            let track = self.lock_rect.unwrap_or_else(|| self.lock_track());
+            match ev {
+                Touch::Down(x, y) => {
+                    let on_knob = x >= track.x && x <= track.x + track.w && y >= track.y && y <= track.y + track.h;
+                    if let Some(lock) = &mut self.lock {
+                        lock.held = on_knob;
+                    }
+                }
+                Touch::Move(x, _) => {
+                    let span = (track.w - track.h).max(1.0);
+                    if let Some(lock) = &mut self.lock
+                        && lock.held
+                    {
+                        lock.drag = ((x - (track.x + track.h / 2.0)) / span).clamp(0.0, 1.0);
+                        self.dirty = true;
+                    }
+                }
+                Touch::Up => {
+                    let unlocked = self.lock.as_ref().is_some_and(|l| l.held && l.drag >= UNLOCK_AT);
+                    if let Some(lock) = &mut self.lock {
+                        lock.held = false;
+                        if !unlocked {
+                            lock.drag = 0.0;
+                        }
+                    }
+                    if unlocked {
+                        self.lock = None;
+                        self.refresh();
+                        // The lock gave way: the same click a slider gives.
+                        if self.state.vibrate {
+                            return vec![Effect::Haptic];
+                        }
+                    } else {
+                        self.dirty = true;
+                    }
+                }
+            }
+            return Vec::new();
+        }
         // A finger on the charging screen sends it away for the page, and
         // does nothing else until it lifts.
         if self.charge_shown() {

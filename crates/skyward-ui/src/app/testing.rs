@@ -94,6 +94,16 @@ pub(super) fn tap_button(app: &mut App, f: &Fonts, i: &DeviceInfo, now: u64) -> 
     fx
 }
 
+/// The lock's knob slid the whole way along and let go: the lock gives way.
+pub(super) fn unlock(app: &mut App, f: &Fonts, now: u64) {
+    let track = app.lock_track();
+    let y = track.centre().1;
+    app.touch(Touch::Down(track.x + track.h / 2.0, y), f, now);
+    app.touch(Touch::Move(track.x + track.w / 2.0, y), f, now + 8);
+    app.touch(Touch::Move(track.x + track.w, y), f, now + 16);
+    app.touch(Touch::Up, f, now + 24);
+}
+
 /// `screen` opened from the home page, so there is a page to go back
 /// to.
 pub(super) fn opened(screen: Screen, f: &Fonts, i: &DeviceInfo) -> App {

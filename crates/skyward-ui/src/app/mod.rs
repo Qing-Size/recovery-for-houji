@@ -1056,6 +1056,16 @@ fn keyboard_strip(t: &Theme, frame: &Frame) -> (Canvas, i32) {
     (strip, top)
 }
 
+/// What a locked screen holds: how far the knob has been slid along, and
+/// whether the finger went down on it.
+struct Lock {
+    drag: f32,
+    held: bool,
+}
+
+/// How much of the track the knob must reach for the lock to give way.
+const UNLOCK_AT: f32 = 0.96;
+
 pub struct App {
     pub state: State,
     /// The pages open, the one shown last: each with how far it is
@@ -1111,6 +1121,11 @@ pub struct App {
     unsaved_warned: Option<u64>,
     /// The About page field's dither, made for the screen once.
     dither: Option<glow::Dither>,
+    /// The lock over the page once the panel went dark, until its knob is
+    /// slid along, and where the knob was last drawn, which is where a
+    /// finger finds it.
+    lock: Option<Lock>,
+    lock_rect: Option<Rect>,
     toast: Option<(String, u64)>,
     drag: Drag,
     tracker: Tracker,
@@ -1224,6 +1239,8 @@ impl App {
             shell_folder: "/".into(),
             unsaved_warned: None,
             dither: None,
+            lock: None,
+            lock_rect: None,
             toast: None,
             drag: Drag::Idle,
             tracker: Tracker::default(),

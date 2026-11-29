@@ -8,6 +8,8 @@ use super::*;
 pub struct State {
     /// The language the pages speak.
     pub lang: Lang,
+    /// The date under the lock's clock, as the pages' locale writes it.
+    pub date: String,
     /// The language was chosen on the language page, now or at an earlier
     /// start, where otherwise it is the one the system names.
     pub language_chosen: bool,
@@ -202,6 +204,7 @@ impl Default for State {
     fn default() -> Self {
         State {
             lang: Lang::Hans,
+            date: String::new(),
             language_chosen: false,
             dark: false,
             brightness: SLIDER_START,

@@ -167,6 +167,7 @@ mod tests {
         assert!(app.display_on(), "what comes next is the user's to choose");
         assert_eq!(app.state.data, Data::Erased, "the data partition went before /metadata failed");
         let later = 2000;
+        unlock(&mut app, &f, later);
         assert_eq!(tap_at(&mut app, &f, &i, Action::RebootTo(Target::PowerOff), later), vec![Effect::Reboot(Target::PowerOff)]);
         assert_eq!(tap_at(&mut app, &f, &i, Action::Dismiss, later), vec![Effect::Dismiss]);
         assert_eq!(app.screen(), Screen::Home);
@@ -235,6 +236,7 @@ mod tests {
         assert!(app.display_on(), "how it ended waits to be read");
         assert_eq!(app.state.data, Data::Closed, "the data partition itself stays");
         let later = 2000;
+        unlock(&mut app, &f, later);
         assert_eq!(tap_at(&mut app, &f, &i, Action::RebootTo(Target::System), later), vec![Effect::Reboot(Target::System)]);
         assert_eq!(tap_at(&mut app, &f, &i, Action::Dismiss, later), vec![Effect::Dismiss]);
         assert_eq!(app.screen(), Screen::Home);

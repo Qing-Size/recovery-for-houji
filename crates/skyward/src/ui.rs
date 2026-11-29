@@ -1661,6 +1661,12 @@ impl<'a> Pages<'a> {
             self.shown_clock = time;
             self.app.redraw();
         }
+        // The lock screen shows the date under the time, which turns once a day.
+        let day = skyward_ui::fmt::date(self.app.state.lang, unix, self.app.state.zone());
+        if day != self.app.state.date {
+            self.app.state.date = day;
+            self.app.redraw();
+        }
         Ok(())
     }
 

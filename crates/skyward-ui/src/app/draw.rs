@@ -172,7 +172,72 @@ impl App {
         if charge > 0.0 {
             self.compose_charging(out, f, info, charge, now);
         }
+        // The lock sits over everything but the charging screen's dimming:
+        // the page behind it is there once the knob is slid along.
+        if let Some(lock) = &self.lock {
+            let drag = lock.drag;
+            self.compose_lock(out, f, info, clock, drag);
+        }
         out.dim(self.curtain.level(now));
+    }
+
+    /// Where the lock's knob slides: the bar drawn along the foot of it.
+    pub(super) fn lock_track(&self) -> Rect {
+        // The rect the confirm control draws is the one a finger has to land
+        // on: its margins and height, not an inset of our own.
+        // It is shorter than the page is wide, and centred: a control the whole
+        // width of the screen reads as a bar rather than something to slide.
+        let m = &self.theme().m;
+        let wide = (m.w as f32 - m.margin * 2.0).min(m.dp(260.0));
+        Rect::new((m.w as f32 - wide) / 2.0, m.h as f32 - m.dp(176.0), wide, m.dp(56.0))
+    }
+
+    /// The lock over the page: the phone's time, its battery, and the knob to
+    /// slide along.
+    fn compose_lock(&mut self, out: &mut Canvas, f: &Fonts, info: &DeviceInfo, clock: &str, drag: f32) {
+        let t = self.theme();
+        let m = &t.m;
+        let (w, h) = (m.w as f32, m.h as f32);
+        out.fill_rect(0.0, 0.0, w, h, Rgba::rgb(6, 6, 8).with_alpha(226));
+        // The date under which the time stands, as a phone's lock screen shows.
+        if let Ok(face) = f.face(400.0)
+            && !self.state.date.is_empty()
+        {
+            let px = m.dp(20.0);
+            let width = out.text_width(&face, &self.state.date, px);
+            out.text(&face, &self.state.date, (w - width) / 2.0, h * 0.245, px, Rgba::rgb(158, 162, 172), None);
+        }
+        if let Ok(face) = f.face(600.0) {
+            let px = m.dp(64.0);
+            let baseline = h * 0.335;
+            let width = out.text_width(&face, clock, px);
+            out.text(&face, clock, (w - width) / 2.0, baseline, px, Rgba::rgb(236, 238, 242), None);
+        }
+        if let (Ok(face), Some(b)) = (f.face(400.0), info.battery.as_ref()) {
+            // The level is always said, and while a cable is in, what it is
+            // taking: 85% · 充电中 · 18W.
+            let percent = format!("{}%", b.level);
+            let note = if b.charging() {
+                let charging = self.state.lang.among("充电中", "充電中", "Charging");
+                match b.watts() {
+                    Some(watts) => format!("{percent} · {charging} · {watts:.0}W"),
+                    None => format!("{percent} · {charging}"),
+                }
+            } else {
+                match b.watts() {
+                    Some(watts) => format!("{percent} · {watts:.0}W"),
+                    None => percent,
+                }
+            };
+            let px = m.dp(18.0);
+            let width = out.text_width(&face, &note, px);
+            out.text(&face, &note, (w - width) / 2.0, h * 0.375, px, Rgba::rgb(150, 154, 164), None);
+        }
+        let track = self.lock_track();
+        let label = self.state.lang.among("滑动解锁", "滑動解鎖", "Slide to unlock");
+        // Drawn in the rect `lock_track` gives, which is also where the finger
+        // has to land: a control across the whole page is a bar, not a slide.
+        self.lock_rect = Some(widgets::confirm_in(out, &t, f, track, &label, false, drag));
     }
 
     /// The charging screen, `level` of the way over the page drawn on `out`.
